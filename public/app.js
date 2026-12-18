@@ -33,10 +33,10 @@ function render(data) {
   if (data.isManager) return renderManager(data);
   if (data.isPlayer) return renderPlayer(data);
 
-  if (data.phase === 'waiting-manager') {
-    screen.innerHTML = '<h2>إنشاء غرفة</h2><p class="muted">أول زائر فقط يستطيع اختيار أن يكون المنظّم. بعد اختياره، ينضم الزوار الآخرون كلاعبين.</p>' +
+  if (data.canBecomeManager || data.phase === 'waiting-manager') {
+    screen.innerHTML = '<h2>إنشاء غرفة</h2><p class="muted">لا يوجد منظّم نشط حالياً. يمكنك تولّي التنظيم.</p>' +
       action('أصبح المنظّم', 'become-manager') +
-      '<p class="notice">إذا لم تكن المنظّم، انتظر حتى يفتح أحدهم الغرفة.</p>';
+      '<p class="notice">بعد اختيار المنظّم، ينضم الزوار الآخرون كلاعبين.</p>';
   } else if (data.phase === 'lobby') {
     screen.innerHTML = '<h2>الانضمام إلى الغرفة</h2><label for="playerName">اسم اللاعب</label><input id="playerName" maxlength="32" autocomplete="nickname" placeholder="اكتب اسمك">' +
       '<div class="actions">' + action('انضمام', 'join') + '</div>';
