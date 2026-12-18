@@ -262,7 +262,7 @@ app.post('/api/roles', onlyManager, (req, res) => {
 });
 
 app.post('/api/share', onlyManager, (req, res) => {
-  if (room.phase !== 'lobby') return res.status(409).json({ error: 'تم توزيع الأدوار لهذه الجولة بالفعل.' });
+  if (room.phase !== 'lobby') return res.status(409).json({ error: 'رول بۆ ڤێ گەڕێ ژ پێشدا هاتینە دابەشکرن.' });
   if (room.players.length === 0) return res.status(400).json({ error: 'چ لایز د ژوورێ دا نینن.' });
   if (room.roles.length === 0) return res.status(400).json({ error: 'پێشتر رولان زێدە بکە.' });
 
