@@ -201,7 +201,7 @@ function publicRoom(req) {
   return result;
 }
 function onlyManager(req, res, next) {
-  if (!managerRequest(req)) return res.status(403).json({ error: 'هذا الإجراء متاح للمنظّم فقط.' });
+  if (!managerRequest(req)) return res.status(403).json({ error: 'ئەڤ کار تەنێ بۆ ڕێڤەبەرییە.' });
   next();
 }
 
@@ -219,7 +219,7 @@ app.get('/api/state', (req, res) => {
 });
 
 app.post('/api/manager', (req, res) => {
-  if (room.manager) return res.status(409).json({ error: 'تم اختيار المنظّم بالفعل.' });
+  if (room.manager) return res.status(409).json({ error: 'ڕێڤەبەر ژ پێشدا هاتییە هەلبژارتن.' });
   const token = crypto.randomBytes(32).toString('hex');
   room.manager = token;
   room.managerExpiresAt = Date.now() + COOKIE_SECONDS * 1000;
@@ -230,15 +230,15 @@ app.post('/api/manager', (req, res) => {
 });
 
 app.post('/api/join', (req, res) => {
-  if (!room.manager) return res.status(409).json({ error: 'الغرفة لم يفتحها المنظّم بعد.' });
-  if (room.phase !== 'lobby') return res.status(409).json({ error: 'التسجيل مغلق لهذه الجولة.' });
-  if (currentPlayer(req)) return res.status(409).json({ error: 'هذا المتصفح مسجّل بالفعل.' });
+  if (!room.manager) return res.status(409).json({ error: 'ڕێڤەبەر هێشتا ژوور نەڤەکرییە.' });
+  if (room.phase !== 'lobby') return res.status(409).json({ error: 'تۆمارکرن بۆ ڤێ گەڕێ گرتییە.' });
+  if (currentPlayer(req)) return res.status(409).json({ error: 'ئەڤ وێبگەڕە ژ پێشدا هاتییە تۆمارکرن.' });
 
   const name = String(req.body.name || '').trim().replace(/\s+/g, ' ');
-  if (!name || name.length > 32) return res.status(400).json({ error: 'الاسم مطلوب، والحد الأقصى 32 حرفاً.' });
+  if (!name || name.length > 32) return res.status(400).json({ error: 'ناڤ پێدڤییە، زێدەتر ژ ٣٢ پیتان نابیت.' });
   const normalizedName = name.toLocaleLowerCase();
   if (room.players.some(player => player.name.toLocaleLowerCase() === normalizedName)) {
-    return res.status(409).json({ error: 'هذا الاسم مستخدم بالفعل في الغرفة.' });
+    return res.status(409).json({ error: 'ئەڤ ناڤ ژ پێشدا د ڤێ ژوورێ دا هاتییە بەکارهینان.' });
   }
   const player = {
     id: crypto.randomUUID(),
@@ -253,7 +253,7 @@ app.post('/api/join', (req, res) => {
 });
 
 app.post('/api/roles', onlyManager, (req, res) => {
-  if (room.phase !== 'lobby') return res.status(409).json({ error: 'لا يمكن تعديل الأدوار بعد بدء التوزيع.' });
+  if (room.phase !== 'lobby') return res.status(409).json({ error: 'پشتی دەستپێکرنا دابەشکرنێ، نوو گوهۆڕینا رولان نابیت.' });
   const incoming = Array.isArray(req.body.roles) ? req.body.roles : [];
   const roles = incoming.map(role => String(role).trim()).filter(role => role.length > 0 && role.length <= 40);
   room.roles = [...new Set(roles)].slice(0, 60);
@@ -263,8 +263,8 @@ app.post('/api/roles', onlyManager, (req, res) => {
 
 app.post('/api/share', onlyManager, (req, res) => {
   if (room.phase !== 'lobby') return res.status(409).json({ error: 'تم توزيع الأدوار لهذه الجولة بالفعل.' });
-  if (room.players.length === 0) return res.status(400).json({ error: 'لا يوجد لاعبون في الغرفة.' });
-  if (room.roles.length === 0) return res.status(400).json({ error: 'أضف الأدوار أولاً.' });
+  if (room.players.length === 0) return res.status(400).json({ error: 'چ لایز د ژوورێ دا نینن.' });
+  if (room.roles.length === 0) return res.status(400).json({ error: 'پێشتر رولان زێدە بکە.' });
 
   const bag = [];
   while (bag.length < room.players.length) bag.push(...room.roles);
@@ -287,7 +287,7 @@ app.post('/api/share', onlyManager, (req, res) => {
 app.post('/api/player/remove', onlyManager, (req, res) => {
   const id = String(req.body.id || '');
   const found = room.players.some(player => player.id === id);
-  if (!found) return res.status(404).json({ error: 'اللاعب غير موجود.' });
+  if (!found) return res.status(404).json({ error: 'ئەو لایز نینە.' });
   room.players = room.players.filter(player => player.id !== id);
   delete room.assignments[id];
   persist();
@@ -313,7 +313,7 @@ app.post('/api/manager/release', onlyManager, (req, res) => {
   res.json({ ok: true });
 });
 
-app.use('/api', (req, res) => res.status(404).json({ error: 'المسار غير موجود.' }));
+app.use('/api', (req, res) => res.status(404).json({ error: 'ئەڤ ڕێگا نینە.' }));
 
 app.listen(PORT, HOST, () => {
   console.log('Mafia server is running.');
