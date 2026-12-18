@@ -87,7 +87,7 @@ function renderManager(data) {
 
   const wifiPanel = '<div class="wifi-panel"><h3>پەیوەندی یاریزانان ب Wi-Fi</h3>' +
     (data.joinUrl
-      ? '<img class="wifi-qr" src="/api/qr" alt="QR code بۆ پەیوەندی ب ژوورێ" /><p class="wifi-url" dir="ltr">' + safe(data.joinUrl) + '</p><p class="muted">یاریزان دکارن QR کۆدێ بسکەنن یان ئەڤ ناڤونیشانە ل وێبگەڕێ بنڤیسن. پێدڤییە هەمی ئامێر ل هەمان Wi-Fi بن.</p>'
+      ? '<button type="button" class="btn-secondary" data-action="toggle-qr" aria-expanded="false">نیشاندانا QR کۆدێ</button><img id="wifiQrImage" class="wifi-qr" src="/api/qr" alt="QR code بۆ پەیوەندی ب ژوورێ" hidden /><p class="wifi-url" dir="ltr">' + safe(data.joinUrl) + '</p><p class="muted">یاریزان دکارن QR کۆدێ بسکەنن یان ئەڤ ناڤونیشانە ل وێبگەڕێ بنڤیسن. پێدڤییە هەمی ئامێر ل هەمان Wi-Fi بن.</p>'
       : '<p class="muted">ناڤونیشانا Wi-Fi نەهاتییە دیتن. دڵنیابە کو Wi-Fi چالاکە.</p>') +
     '</div><div class="divider"></div>';
   screen.innerHTML = '<h2>پانێلا ڕێڤەبەری</h2><p class="muted">گەڕ ' + data.round + ' · ژمارا یاریزان: ' + data.count + '</p>' + wifiPanel +
@@ -128,6 +128,14 @@ document.addEventListener('click', async event => {
   const button = event.target.closest('button[data-action]');
   if (!button || busy) return;
   const name = button.dataset.action;
+  if (name === 'toggle-qr') {
+    const qr = document.getElementById('wifiQrImage');
+    if (!qr) return;
+    qr.hidden = !qr.hidden;
+    button.textContent = qr.hidden ? 'نیشاندانا QR کۆدێ' : 'ڤەشارتنا QR کۆدێ';
+    button.setAttribute('aria-expanded', String(!qr.hidden));
+    return;
+  }
   busy = true;
   button.disabled = true;
   try {
