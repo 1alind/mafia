@@ -11,7 +11,7 @@ async function request(path, data) {
     cache: 'no-store'
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'تعذّر تنفيذ الطلب.');
+  if (!response.ok) throw new Error(result.error || 'نەشیا داخوازیێ جێبەجێ بکەت.');
   return result;
 }
 function safe(value) {
@@ -29,59 +29,59 @@ function showError(message) {
 }
 function render(data) {
   state = data;
-  countLabel.textContent = data.count + ' لاعب';
+  countLabel.textContent = data.count + ' لایز';
   if (data.isManager) return renderManager(data);
   if (data.isPlayer) return renderPlayer(data);
 
   if (data.canBecomeManager || data.phase === 'waiting-manager') {
-    screen.innerHTML = '<h2>إنشاء غرفة</h2><p class="muted">لا يوجد منظّم نشط حالياً. يمكنك تولّي التنظيم.</p>' +
-      action('أصبح المنظّم', 'become-manager') +
-      '<p class="notice">بعد اختيار المنظّم، ينضم الزوار الآخرون كلاعبين.</p>';
+    screen.innerHTML = '<h2>دروستکرنا ژوورەکێ</h2><p class="muted">نە ڕێڤەبەرەکێ چالاک نینە. تو دشێی ببیتە ڕێڤەبەر.</p>' +
+      action('ببە ڕێڤەبەر', 'become-manager') +
+      '<p class="notice">پشتی هەلبژارتنا ڕێڤەبەری، ئەوانێن دی دکارن وەک لایزان پەیوەندیێ بکەن.</p>';
   } else if (data.phase === 'lobby') {
-    screen.innerHTML = '<h2>الانضمام إلى الغرفة</h2><label for="playerName">اسم اللاعب</label><input id="playerName" maxlength="32" autocomplete="nickname" placeholder="اكتب اسمك">' +
-      '<div class="actions">' + action('انضمام', 'join') + '</div>';
+    screen.innerHTML = '<h2>پەیوەندی ب ژوورێ بکە</h2><label for="playerName">ناڤێ لایزی</label><input id="playerName" maxlength="32" autocomplete="nickname" placeholder="ناڤێ خو بنڤیسە">' +
+      '<div class="actions">' + action('پەیوەندی', 'join') + '</div>';
   } else {
-    screen.innerHTML = '<h2>الجولة بدأت</h2><p class="muted">التسجيل مغلق. انتظر المنظّم ليبدأ جولة جديدة.</p>';
+    screen.innerHTML = '<h2>ئێکەم گەڕ د دەستپێکرنێ دایە</h2><p class="muted">تۆمارکرن گرتییە. چاڤەڕێ بکە ڕێڤەبەر گەڕەکا نوی دەست پێ بکەت.</p>';
   }
 }
 function renderPlayer(data) {
   if (data.phase === 'shared') {
     if (data.myRole) {
-      screen.innerHTML = '<h2 class="center">هذا دورك</h2><div class="big-role"><small>سيختفي بعد خمس ثوانٍ من بداية التوزيع</small>' + safe(data.myRole) + '</div><p class="muted center">احفظ دورك. لن تتمكن من عرضه مرة أخرى بعد انتهاء الوقت.</p>';
+      screen.innerHTML = '<h2 class="center">ئەڤە رولێ تەیە</h2><div class="big-role"><small>پشتی پێنج چرکەیان ژ دەستپێکا دابەشکرنێ وێ ژێ بچیت</small>' + safe(data.myRole) + '</div><p class="muted center">رولێ خو بپارێزە. پشتی تەمامبوونا دەمێ، نوو نیشاندانەوەیا وی نابیت.</p>';
     } else {
-      screen.innerHTML = '<h2>انتهى عرض الأدوار</h2><p class="muted">انتهت الثواني الخمس أو فتحت الصفحة بعد انتهائها. لا يمكن استعادة الدور.</p>';
+      screen.innerHTML = '<h2>دەمێ نیشاندانا رولان تەمام بوو</h2><p class="muted">پێنج چرکە تەمام بوون، یان تو پەڕەیێ پشتی تەمامبوونا وان ڤەکر. نوو ڤەگەڕاندنا رولێ نابیت.</p>';
     }
   } else {
-    screen.innerHTML = '<h2>أنت داخل الغرفة</h2><p>مرحباً ' + safe(data.myName) + '.</p><div class="notice">أنت في قائمة الانتظار. حدّث الصفحة يدوياً للانتقال إلى شاشة الانتظار.</div>' +
-      action('تحديث الصفحة', 'reload', 'btn-secondary');
+    screen.innerHTML = '<h2>تو د ژوورێ دای</h2><p>بخێرهاتی ' + safe(data.myName) + '.</p><div class="notice">تو د لیستا چاڤەڕێکرنێ دای. پەڕەیێ نوو بکە بۆ دیتنا دۆخێ نوو.</div>' +
+      action('نووکرنا پەڕەیێ', 'reload', 'btn-secondary');
   }
 }
 function renderManager(data) {
   const players = (data.players || []).map(player =>
     '<div class="player"><span class="player-name">' + safe(player.name) + '</span><span>' +
     (player.role ? '<span class="role-tag">' + safe(player.role) + '</span> ' : '') +
-    '<button class="btn-danger" data-action="remove" data-id="' + safe(player.id) + '">حذف</button></span></div>'
-  ).join('') || '<p class="muted">بانتظار انضمام اللاعبين.</p>';
+    '<button class="btn-danger" data-action="remove" data-id="' + safe(player.id) + '">ژێبرن</button></span></div>'
+  ).join('') || '<p class="muted">بانتظار پەیوەندی اللاعبين.</p>';
 
   const roles = (data.roles || []).map((role, index) =>
-    '<span class="chip">' + safe(role) + '<button aria-label="حذف الدور" data-action="remove-role" data-index="' + index + '">×</button></span>'
+    '<span class="chip">' + safe(role) + '<button aria-label="ژێبرن الدور" data-action="remove-role" data-index="' + index + '">×</button></span>'
   ).join('');
 
   let controls;
   if (data.phase === 'shared') {
-    controls = '<p class="success">تم توزيع الأدوار. انتهى عرضها للاعبين بعد خمس ثوانٍ من الضغط على زر المشاركة.</p>' +
-      action('جولة جديدة', 'new-round');
+    controls = '<p class="success">رول هاتن دابەشکرن. نیشاندانا وان بۆ لایزان پشتی پێنج چرکەیان ژ کرتنا دوگمەیا دابەشکرنێ تەمام بوو.</p>' +
+      action('گەڕەکا نوی', 'new-round');
   } else {
-    controls = '<label for="roleInput">إضافة دور</label><div class="actions"><input id="roleInput" maxlength="40" placeholder="اكتب اسم الدور"><button data-action="add-role">إضافة</button></div>' +
+    controls = '<label for="roleInput">زێدەکرنا رولەکی</label><div class="actions"><input id="roleInput" maxlength="40" placeholder="ناڤێ رولێ بنڤیسە"><button data-action="add-role">زێدە بکە</button></div>' +
       '<div class="role-list">' + roles + '</div>' +
-      action('مشاركة الأدوار', 'share') +
-      '<p class="muted">يمكنك تعديل قائمة الأدوار قبل المشاركة. سيتم توزيعها عشوائياً على اللاعبين.</p>';
+      action('دابەشکرنا رولان', 'share') +
+      '<p class="muted">تو دشێی لیستا رولان بگوهۆڕی بەرێ دابەشکرنێ. رول ب شێوەیەکێ هەڕەمەکی دێ ل سەر لایزان هێنە دابەشکرن.</p>';
   }
 
-  screen.innerHTML = '<h2>لوحة المنظّم</h2><p class="muted">الجولة ' + data.round + ' · عدد اللاعبين: ' + data.count + '</p>' +
-    '<div class="divider"></div><h3>اللاعبون</h3>' + players +
-    '<div class="divider"></div><h3>الأدوار</h3>' + controls +
-    '<div class="divider"></div>' + action('التنازل عن التنظيم', 'release', 'btn-danger');
+  screen.innerHTML = '<h2>پانێلا ڕێڤەبەری</h2><p class="muted">گەڕ ' + data.round + ' · ژمارا لایزان: ' + data.count + '</p>' +
+    '<div class="divider"></div><h3>لایز</h3>' + players +
+    '<div class="divider"></div><h3>رول</h3>' + controls +
+    '<div class="divider"></div>' + action('بەردانا ڕێڤەبەری', 'release', 'btn-danger');
 }
 
 async function refresh() {
@@ -99,13 +99,13 @@ document.addEventListener('click', async event => {
     if (name === 'join') {
       const input = document.getElementById('playerName');
       await request('/api/join', { name: input.value });
-      screen.innerHTML = '<h2>تم تسجيلك</h2><p class="success">تم حفظ اسمك. لا يمكن تغييره في هذه الجولة.</p><p class="muted">اضغط تحديث الصفحة للانتقال إلى شاشة الانتظار.</p>' + action('تحديث الصفحة', 'reload', 'btn-secondary');
+      screen.innerHTML = '<h2>تو هاتی تۆمارکرن</h2><p class="success">ناڤێ تە هاتە پاراستن. دڤێ گەڕێ دا تو نەشێی بگوهۆڕی.</p><p class="muted">اضغط نووکرنا پەڕەیێ للانتقال إلى شاشة الانتظار.</p>' + action('نووکرنا پەڕەیێ', 'reload', 'btn-secondary');
       return;
     }
     if (name === 'add-role') {
       const input = document.getElementById('roleInput');
       const value = input.value.trim();
-      if (!value) throw new Error('اكتب اسم الدور أولاً.');
+      if (!value) throw new Error('ناڤێ رولێ بنڤیسە أولاً.');
       await request('/api/roles', { roles: [...state.roles, value] });
     }
     if (name === 'remove-role') {
