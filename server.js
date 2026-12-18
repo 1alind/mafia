@@ -3,8 +3,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const os = require('node:os');
+const http = require('node:http');
+const { WebSocketServer, WebSocket } = require('ws');
 
 const app = express();
+const server = http.createServer(app);
+const wss = new WebSocketServer({ noServer: true });
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 const COOKIE = 'mafia_id';
@@ -174,6 +178,17 @@ function setIdentity(res, value) {
 function clearIdentity(res) {
   res.setHeader('Set-Cookie', COOKIE + '=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax');
 }
+function broadcastState() {
+  for (const client of wss.clients) {
+    if (client.readyState !== WebSocket.OPEN) continue;
+    try {
+      client.send(JSON.stringify(publicRoom(client.request)));
+    } catch (error) {
+      console.error('[ws] Broadcast failed:', error.message);
+    }
+  }
+}
+
 function publicRoom(req) {
   const isManager = managerRequest(req);
   const me = currentPlayer(req);
@@ -205,6 +220,21 @@ function onlyManager(req, res, next) {
   next();
 }
 
+server.on('upgrade', (req, socket, head) => {
+  if (!req.url || req.url.split('?')[0] !== '/ws') {
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, ws => {
+    ws.request = req;
+    wss.emit('connection', ws, req);
+  });
+});
+
+wss.on('connection', ws => {
+  ws.send(JSON.stringify(publicRoom(ws.request)));
+});
+
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   cleanupExpiredSessions();
@@ -226,6 +256,7 @@ app.post('/api/manager', (req, res) => {
   if (room.phase === 'waiting-manager') room.phase = 'lobby';
   persist();
   setIdentity(res, token);
+  broadcastState();
   res.json({ ok: true });
 });
 
@@ -249,6 +280,7 @@ app.post('/api/join', (req, res) => {
   room.players.push(player);
   persist();
   setIdentity(res, player.token);
+  broadcastState();
   res.json({ ok: true });
 });
 
@@ -258,6 +290,7 @@ app.post('/api/roles', onlyManager, (req, res) => {
   const roles = incoming.map(role => String(role).trim()).filter(role => role.length > 0 && role.length <= 40);
   room.roles = [...new Set(roles)].slice(0, 60);
   persist();
+  broadcastState();
   res.json({ ok: true, roles: room.roles });
 });
 
@@ -281,6 +314,8 @@ app.post('/api/share', onlyManager, (req, res) => {
   room.sharedAt = Date.now();
   room.visibleUntil = room.sharedAt + ROLE_WINDOW_MS;
   persist();
+  broadcastState();
+  setTimeout(broadcastState, ROLE_WINDOW_MS + 50).unref();
   res.json({ ok: true, visibleUntil: room.visibleUntil });
 });
 
@@ -291,6 +326,7 @@ app.post('/api/player/remove', onlyManager, (req, res) => {
   room.players = room.players.filter(player => player.id !== id);
   delete room.assignments[id];
   persist();
+  broadcastState();
   res.json({ ok: true });
 });
 
@@ -303,6 +339,7 @@ app.post('/api/round/new', onlyManager, (req, res) => {
   room.visibleUntil = null;
   room.round += 1;
   persist();
+  broadcastState();
   res.json({ ok: true });
 });
 
@@ -310,12 +347,13 @@ app.post('/api/manager/release', onlyManager, (req, res) => {
   room = emptyRoom();
   persist();
   clearIdentity(res);
+  broadcastState();
   res.json({ ok: true });
 });
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'ئەڤ ڕێگا نینە.' }));
 
-app.listen(PORT, HOST, () => {
+server.listen(PORT, HOST, () => {
   console.log('Mafia server is running.');
   console.log('Local access: http://localhost:' + PORT);
 
