@@ -1,0 +1,240 @@
+const express = require('express');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const app = express();
+const PORT = Number(process.env.PORT || 3000);
+const HOST = '0.0.0.0';
+const COOKIE = 'mafia_id';
+const COOKIE_SECONDS = 5 * 60 * 60;
+const ROLE_WINDOW_MS = 5000;
+const DATA_DIR = path.join(__dirname, 'data');
+const DATA_FILE = path.join(DATA_DIR, 'room.json');
+
+const DEFAULT_ROLES = [
+  'سەرۆکێ مافیا',
+  'دکتۆرێ مافیا',
+  'فێڵبازێ مافیا',
+  'بێدەنگکەرێ مافیا',
+  'مافیایێ سادە ١',
+  'مافیایێ سادە ٢',
+  'مافیایێ سادە ٣',
+  'پولیس',
+  'نوژدارێ هاولاتی',
+  'ڤەکولەر',
+  'گورکول',
+  'دادوەر',
+  'مێرخاس',
+  'بومبە',
+  'هاولاتیێ سادە 1',
+  'هاولاتیێ سادە 2',
+  'هاولاتیێ سادە 3',
+  'هاولاتیێ سادە 4'
+];
+
+function emptyRoom() {
+  return {
+    manager: null,
+    players: [],
+    roles: [...DEFAULT_ROLES],
+    assignments: {},
+    phase: 'waiting-manager',
+    sharedAt: null,
+    visibleUntil: null,
+    round: 1
+  };
+}
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+let room;
+try {
+  room = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+} catch {
+  room = emptyRoom();
+  persist();
+}
+
+// Update untouched default role lists from earlier versions without overwriting manager edits.
+const PREVIOUS_DEFAULT_ROLES = [
+  'سەرۆکێ مافیا', 'دکتۆرێ مافیا', 'فێڵبازێ مافیا', 'بێدەنگکەرێ مافیا',
+  'مافیایێ سادە ١', 'مافیایێ سادە ٢', 'مافیایێ سادە ٣',
+  'پۆلیس', 'لێکۆلەر', 'دکتۆرێ هاوڵاتیان', 'پارێزەر', 'سزادەر',
+  'هاوڵاتیێ سادە ١', 'هاوڵاتیێ سادە ٢', 'هاوڵاتیێ سادە ٣'
+];
+if (JSON.stringify(room.roles) === JSON.stringify(PREVIOUS_DEFAULT_ROLES)) {
+  room.roles = [...DEFAULT_ROLES];
+  persist();
+}
+
+// Populate the standard Badini role list in an unused room created by an older version.
+if (Array.isArray(room.roles) && room.roles.length === 0 &&
+    room.players.length === 0 && room.phase !== 'shared') {
+  room.roles = [...DEFAULT_ROLES];
+  persist();
+}
+
+function persist() {
+  const temp = DATA_FILE + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(room, null, 2), 'utf8');
+  fs.renameSync(temp, DATA_FILE);
+}
+
+function cookies(req) {
+  const result = {};
+  for (const item of (req.headers.cookie || '').split(';')) {
+    const index = item.indexOf('=');
+    if (index > -1) result[item.slice(0, index).trim()] = decodeURIComponent(item.slice(index + 1).trim());
+  }
+  return result;
+}
+function identity(req) {
+  return cookies(req)[COOKIE] || '';
+}
+function managerRequest(req) {
+  return Boolean(room.manager && identity(req) === room.manager);
+}
+function currentPlayer(req) {
+  return room.players.find(p => p.token === identity(req)) || null;
+}
+function setIdentity(res, value) {
+  res.setHeader('Set-Cookie', COOKIE + '=' + encodeURIComponent(value) + '; Max-Age=' + COOKIE_SECONDS + '; Path=/; HttpOnly; SameSite=Lax');
+}
+function clearIdentity(res) {
+  res.setHeader('Set-Cookie', COOKIE + '=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax');
+}
+function publicRoom(req) {
+  const isManager = managerRequest(req);
+  const me = currentPlayer(req);
+  const roleIsVisible = room.phase === 'shared' && Date.now() < Number(room.visibleUntil || 0);
+  const result = {
+    phase: room.phase,
+    count: room.players.length,
+    isManager,
+    isPlayer: Boolean(me),
+    myName: me ? me.name : null,
+    myRole: me && roleIsVisible ? (room.assignments[me.id] || null) : null,
+    visibleUntil: roleIsVisible ? room.visibleUntil : null,
+    round: room.round
+  };
+  if (isManager) {
+    result.players = room.players.map(p => ({
+      id: p.id,
+      name: p.name,
+      role: room.assignments[p.id] || null
+    }));
+    result.roles = room.roles;
+    result.assignments = room.assignments;
+  }
+  return result;
+}
+function onlyManager(req, res, next) {
+  if (!managerRequest(req)) return res.status(403).json({ error: 'هذا الإجراء متاح للمنظّم فقط.' });
+  next();
+}
+
+app.disable('x-powered-by');
+app.use(express.json({ limit: '24kb' }));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+
+app.get('/api/state', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(publicRoom(req));
+});
+
+app.post('/api/manager', (req, res) => {
+  if (room.manager) return res.status(409).json({ error: 'تم اختيار المنظّم بالفعل.' });
+  if (room.phase !== 'waiting-manager') return res.status(409).json({ error: 'لا يمكن اختيار منظّم الآن.' });
+  const token = crypto.randomBytes(32).toString('hex');
+  room.manager = token;
+  room.phase = 'lobby';
+  persist();
+  setIdentity(res, token);
+  res.json({ ok: true });
+});
+
+app.post('/api/join', (req, res) => {
+  if (!room.manager) return res.status(409).json({ error: 'الغرفة لم يفتحها المنظّم بعد.' });
+  if (room.phase !== 'lobby') return res.status(409).json({ error: 'التسجيل مغلق لهذه الجولة.' });
+  if (currentPlayer(req)) return res.status(409).json({ error: 'هذا المتصفح مسجّل بالفعل.' });
+
+  const name = String(req.body.name || '').trim().replace(/\\s+/g, ' ');
+  if (!name || name.length > 32) return res.status(400).json({ error: 'الاسم مطلوب، والحد الأقصى 32 حرفاً.' });
+  const player = {
+    id: crypto.randomUUID(),
+    token: crypto.randomBytes(32).toString('hex'),
+    name
+  };
+  room.players.push(player);
+  persist();
+  setIdentity(res, player.token);
+  res.json({ ok: true });
+});
+
+app.post('/api/roles', onlyManager, (req, res) => {
+  if (room.phase !== 'lobby') return res.status(409).json({ error: 'لا يمكن تعديل الأدوار بعد بدء التوزيع.' });
+  const incoming = Array.isArray(req.body.roles) ? req.body.roles : [];
+  const roles = incoming.map(role => String(role).trim()).filter(role => role.length > 0 && role.length <= 40);
+  room.roles = [...new Set(roles)].slice(0, 60);
+  persist();
+  res.json({ ok: true, roles: room.roles });
+});
+
+app.post('/api/share', onlyManager, (req, res) => {
+  if (room.phase !== 'lobby') return res.status(409).json({ error: 'تم توزيع الأدوار لهذه الجولة بالفعل.' });
+  if (room.players.length === 0) return res.status(400).json({ error: 'لا يوجد لاعبون في الغرفة.' });
+  if (room.roles.length === 0) return res.status(400).json({ error: 'أضف الأدوار أولاً.' });
+
+  const bag = [];
+  while (bag.length < room.players.length) bag.push(...room.roles);
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+
+  room.assignments = {};
+  room.players.forEach((player, index) => {
+    room.assignments[player.id] = bag[index];
+  });
+  room.phase = 'shared';
+  room.sharedAt = Date.now();
+  room.visibleUntil = room.sharedAt + ROLE_WINDOW_MS;
+  persist();
+  res.json({ ok: true, visibleUntil: room.visibleUntil });
+});
+
+app.post('/api/player/remove', onlyManager, (req, res) => {
+  const id = String(req.body.id || '');
+  const found = room.players.some(player => player.id === id);
+  if (!found) return res.status(404).json({ error: 'اللاعب غير موجود.' });
+  room.players = room.players.filter(player => player.id !== id);
+  delete room.assignments[id];
+  persist();
+  res.json({ ok: true });
+});
+
+app.post('/api/round/new', onlyManager, (req, res) => {
+  room.players = [];
+  room.roles = [...DEFAULT_ROLES];
+  room.assignments = {};
+  room.phase = 'lobby';
+  room.sharedAt = null;
+  room.visibleUntil = null;
+  room.round += 1;
+  persist();
+  res.json({ ok: true });
+});
+
+app.post('/api/manager/release', onlyManager, (req, res) => {
+  room = emptyRoom();
+  persist();
+  clearIdentity(res);
+  res.json({ ok: true });
+});
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'المسار غير موجود.' }));
+
+app.listen(PORT, HOST, () => {
+  console.log('Mafia running on http://' + HOST + ':' + PORT);
+  console.log('Local Wi-Fi server is ready.');
+});
