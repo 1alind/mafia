@@ -10,7 +10,7 @@ const COOKIE = 'mafia_id';
 const COOKIE_SECONDS = 5 * 60 * 60;
 const ROLE_WINDOW_MS = 5000;
 const DATA_DIR = path.join(__dirname, 'data');
-const DATA_FILE = path.join(DATA_DIR, 'room.json');
+const DATA_FILE = path.join(DATA_DIR, 'room.sqlite');
 
 const DEFAULT_ROLES = [
   'سەرۆکێ مافیا',
@@ -47,12 +47,38 @@ function emptyRoom() {
 }
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// Built-in SQLite: no external database and no native npm dependency.
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync(DATA_FILE);
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA busy_timeout = 5000;
+  CREATE TABLE IF NOT EXISTS room_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    data TEXT NOT NULL
+  );
+`);
+
+const readRoom = db.prepare('SELECT data FROM room_state WHERE id = 1');
+const writeRoom = db.prepare(`
+  INSERT INTO room_state (id, data) VALUES (1, ?)
+  ON CONFLICT(id) DO UPDATE SET data = excluded.data
+`);
+
 let room;
-try {
-  room = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-} catch {
-  room = emptyRoom();
-  persist();
+const saved = readRoom.get();
+if (saved) {
+  room = JSON.parse(saved.data);
+} else {
+  // Automatically import existing data from the old JSON file once.
+  const legacyFile = path.join(DATA_DIR, 'room.json');
+  try {
+    room = JSON.parse(fs.readFileSync(legacyFile, 'utf8'));
+  } catch {
+    room = emptyRoom();
+  }
+  writeRoom.run(JSON.stringify(room));
 }
 
 // Update untouched default role lists from earlier versions without overwriting manager edits.
@@ -75,9 +101,7 @@ if (Array.isArray(room.roles) && room.roles.length === 0 &&
 }
 
 function persist() {
-  const temp = DATA_FILE + '.tmp';
-  fs.writeFileSync(temp, JSON.stringify(room, null, 2), 'utf8');
-  fs.renameSync(temp, DATA_FILE);
+  writeRoom.run(JSON.stringify(room));
 }
 
 function cookies(req) {
