@@ -49,11 +49,7 @@ function startServer() {
   server.on('close', (code, signal) => {
     server = null;
     if (shuttingDown) return;
-    if (restarting) {
-      restarting = false;
-      startServer();
-      return;
-    }
+    if (restarting) return;
     console.error(`[updater] Server stopped (code=${code}, signal=${signal}). Restarting in 3 seconds...`);
     setTimeout(startServer, 3000);
   });
