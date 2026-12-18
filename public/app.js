@@ -29,16 +29,16 @@ function showError(message) {
 }
 function render(data) {
   state = data;
-  countLabel.textContent = data.count + ' لایز';
+  countLabel.textContent = data.count + ' یاریزان';
   if (data.isManager) return renderManager(data);
   if (data.isPlayer) return renderPlayer(data);
 
   if (data.canBecomeManager || data.phase === 'waiting-manager') {
     screen.innerHTML = '<h2>دروستکرنا ژوورەکێ</h2><p class="muted">نە ڕێڤەبەرەکێ چالاک نینە. تو دشێی ببیتە ڕێڤەبەر.</p>' +
       action('ببە ڕێڤەبەر', 'become-manager') +
-      '<p class="notice">پشتی هەلبژارتنا ڕێڤەبەری، ئەوانێن دی دکارن وەک لایزان پەیوەندیێ بکەن.</p>';
+      '<p class="notice">پشتی هەلبژارتنا ڕێڤەبەری، ئەوانێن دی دکارن وەک یاریزان پەیوەندیێ بکەن.</p>';
   } else if (data.phase === 'lobby') {
-    screen.innerHTML = '<h2>پەیوەندی ب ژوورێ بکە</h2><label for="playerName">ناڤێ لایزی</label><input id="playerName" maxlength="32" autocomplete="nickname" placeholder="ناڤێ خو بنڤیسە">' +
+    screen.innerHTML = '<h2>پەیوەندی ب ژوورێ بکە</h2><label for="playerName">ناڤێ یاریزان</label><input id="playerName" maxlength="32" autocomplete="nickname" placeholder="ناڤێ خو بنڤیسە">' +
       '<div class="actions">' + action('پەیوەندی', 'join') + '</div>';
   } else {
     screen.innerHTML = '<h2>ئێکەم گەڕ د دەستپێکرنێ دایە</h2><p class="muted">تۆمارکرن گرتییە. چاڤەڕێ بکە ڕێڤەبەر گەڕەکا نوی دەست پێ بکەت.</p>';
@@ -61,7 +61,7 @@ function renderManager(data) {
     '<div class="player"><span class="player-name">' + safe(player.name) + '</span><span>' +
     (player.role ? '<span class="role-tag">' + safe(player.role) + '</span> ' : '') +
     '<button class="btn-danger" data-action="remove" data-id="' + safe(player.id) + '">ژێبرن</button></span></div>'
-  ).join('') || '<p class="muted">چاڤەڕێیا پەیوەندیکرنا لایزان.</p>';
+  ).join('') || '<p class="muted">چاڤەڕێیا پەیوەندیکرنا یاریزان.</p>';
 
   const roles = (data.roles || []).map((role, index) =>
     '<span class="chip">' + safe(role) + '<button aria-label="ژێبرن الدور" data-action="remove-role" data-index="' + index + '">×</button></span>'
@@ -69,17 +69,17 @@ function renderManager(data) {
 
   let controls;
   if (data.phase === 'shared') {
-    controls = '<p class="success">رول هاتن دابەشکرن. نیشاندانا وان بۆ لایزان پشتی پێنج چرکەیان ژ کرتنا دوگمەیا دابەشکرنێ تەمام بوو.</p>' +
+    controls = '<p class="success">رول هاتن دابەشکرن. نیشاندانا وان بۆ یاریزان پشتی پێنج چرکەیان ژ کرتنا دوگمەیا دابەشکرنێ تەمام بوو.</p>' +
       action('گەڕەکا نوی', 'new-round');
   } else {
     controls = '<label for="roleInput">زێدەکرنا رولەکی</label><div class="actions"><input id="roleInput" maxlength="40" placeholder="ناڤێ رولێ بنڤیسە"><button data-action="add-role">زێدە بکە</button></div>' +
       '<div class="role-list">' + roles + '</div>' +
       action('دابەشکرنا رولان', 'share') +
-      '<p class="muted">تو دشێی لیستا رولان بگوهۆڕی بەرێ دابەشکرنێ. رول ب شێوەیەکێ هەڕەمەکی دێ ل سەر لایزان هێنە دابەشکرن.</p>';
+      '<p class="muted">تو دشێی لیستا رولان بگوهۆڕی بەرێ دابەشکرنێ. رول ب شێوەیەکێ هەڕەمەکی دێ ل سەر یاریزان هێنە دابەشکرن.</p>';
   }
 
-  screen.innerHTML = '<h2>پانێلا ڕێڤەبەری</h2><p class="muted">گەڕ ' + data.round + ' · ژمارا لایزان: ' + data.count + '</p>' +
-    '<div class="divider"></div><h3>لایز</h3>' + players +
+  screen.innerHTML = '<h2>پانێلا ڕێڤەبەری</h2><p class="muted">گەڕ ' + data.round + ' · ژمارا یاریزان: ' + data.count + '</p>' +
+    '<div class="divider"></div><h3>یاریزان</h3>' + players +
     '<div class="divider"></div><h3>رول</h3>' + controls +
     '<div class="divider"></div>' + action('بەردانا ڕێڤەبەری', 'release', 'btn-danger');
 }
