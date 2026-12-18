@@ -61,7 +61,7 @@ function renderManager(data) {
     '<div class="player"><span class="player-name">' + safe(player.name) + '</span><span>' +
     (player.role ? '<span class="role-tag">' + safe(player.role) + '</span> ' : '') +
     '<button class="btn-danger" data-action="remove" data-id="' + safe(player.id) + '">ژێبرن</button></span></div>'
-  ).join('') || '<p class="muted">بانتظار پەیوەندی اللاعبين.</p>';
+  ).join('') || '<p class="muted">چاڤەڕێیا پەیوەندیکرنا لایزان.</p>';
 
   const roles = (data.roles || []).map((role, index) =>
     '<span class="chip">' + safe(role) + '<button aria-label="ژێبرن الدور" data-action="remove-role" data-index="' + index + '">×</button></span>'
@@ -99,13 +99,13 @@ document.addEventListener('click', async event => {
     if (name === 'join') {
       const input = document.getElementById('playerName');
       await request('/api/join', { name: input.value });
-      screen.innerHTML = '<h2>تو هاتی تۆمارکرن</h2><p class="success">ناڤێ تە هاتە پاراستن. دڤێ گەڕێ دا تو نەشێی بگوهۆڕی.</p><p class="muted">اضغط نووکرنا پەڕەیێ للانتقال إلى شاشة الانتظار.</p>' + action('نووکرنا پەڕەیێ', 'reload', 'btn-secondary');
+      screen.innerHTML = '<h2>تو هاتی تۆمارکرن</h2><p class="success">ناڤێ تە هاتە پاراستن. دڤێ گەڕێ دا تو نەشێی بگوهۆڕی.</p><p class="muted">دوگمەیا نووکرنا پەڕەیێ بکرتە بۆ چوونا دۆخێ چاڤەڕێکرنێ.</p>' + action('نووکرنا پەڕەیێ', 'reload', 'btn-secondary');
       return;
     }
     if (name === 'add-role') {
       const input = document.getElementById('roleInput');
       const value = input.value.trim();
-      if (!value) throw new Error('ناڤێ رولێ بنڤیسە أولاً.');
+      if (!value) throw new Error('پێشتر ناڤێ رولێ بنڤیسە.');
       await request('/api/roles', { roles: [...state.roles, value] });
     }
     if (name === 'remove-role') {
