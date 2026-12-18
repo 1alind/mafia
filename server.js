@@ -189,6 +189,18 @@ function broadcastState() {
   }
 }
 
+function getLocalJoinUrl() {
+  const interfaces = os.networkInterfaces();
+  for (const entries of Object.values(interfaces)) {
+    for (const entry of entries || []) {
+      if (entry.family === 'IPv4' && !entry.internal) {
+        return 'http://' + entry.address + ':' + PORT;
+      }
+    }
+  }
+  return null;
+}
+
 function publicRoom(req) {
   const isManager = managerRequest(req);
   const me = currentPlayer(req);
@@ -205,6 +217,7 @@ function publicRoom(req) {
     round: room.round
   };
   if (isManager) {
+    result.joinUrl = getLocalJoinUrl();
     result.players = room.players.map(p => ({
       id: p.id,
       name: p.name,
@@ -242,6 +255,25 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '24kb' }));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+
+app.get('/api/qr', onlyManager, async (req, res) => {
+  const joinUrl = getLocalJoinUrl();
+  if (!joinUrl) return res.status(503).json({ error: 'نەشیا ناڤەندی Wi-Fi بدۆزیتەوە. دڵنیابە کو Wi-Fi چالاکە.' });
+  try {
+    const QRCode = require('qrcode');
+    const dataUrl = await QRCode.toDataURL(joinUrl, {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 240,
+      color: { dark: '#111318', light: '#ffffff' }
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json({ dataUrl, joinUrl });
+  } catch (error) {
+    console.error('[qr] Generation failed:', error.message);
+    res.status(500).json({ error: 'دروستکرنا QR کۆدێ سەرنەکەفت.' });
+  }
+});
 
 app.get('/api/state', (req, res) => {
   res.set('Cache-Control', 'no-store');
