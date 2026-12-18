@@ -261,14 +261,15 @@ app.get('/api/qr', onlyManager, async (req, res) => {
   if (!joinUrl) return res.status(503).json({ error: 'نەشیا ناڤەندی Wi-Fi بدۆزیتەوە. دڵنیابە کو Wi-Fi چالاکە.' });
   try {
     const QRCode = require('qrcode');
-    const dataUrl = await QRCode.toDataURL(joinUrl, {
+    const png = await QRCode.toBuffer(joinUrl, {
+      type: 'png',
       errorCorrectionLevel: 'M',
       margin: 2,
-      width: 240,
+      width: 320,
       color: { dark: '#111318', light: '#ffffff' }
     });
     res.set('Cache-Control', 'no-store');
-    res.json({ dataUrl, joinUrl });
+    res.type('png').send(png);
   } catch (error) {
     console.error('[qr] Generation failed:', error.message);
     res.status(500).json({ error: 'دروستکرنا QR کۆدێ سەرنەکەفت.' });
