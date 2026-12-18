@@ -44,6 +44,7 @@ function emptyRoom() {
     managerExpiresAt: null,
     players: [],
     roles: [...DEFAULT_ROLES],
+    roleGroups: {},
     assignments: {},
     phase: 'waiting-manager',
     sharedAt: null,
@@ -96,6 +97,12 @@ const PREVIOUS_DEFAULT_ROLES = [
 ];
 if (JSON.stringify(room.roles) === JSON.stringify(PREVIOUS_DEFAULT_ROLES)) {
   room.roles = [...DEFAULT_ROLES];
+  persist();
+}
+
+// Add role group metadata for rooms saved by older versions.
+if (!room.roleGroups || typeof room.roleGroups !== 'object' || Array.isArray(room.roleGroups)) {
+  room.roleGroups = {};
   persist();
 }
 
@@ -224,6 +231,7 @@ function publicRoom(req) {
       role: room.assignments[p.id] || null
     }));
     result.roles = room.roles;
+    result.roleGroups = room.roleGroups || {};
     result.assignments = room.assignments;
   }
   return result;
@@ -320,8 +328,15 @@ app.post('/api/join', (req, res) => {
 app.post('/api/roles', onlyManager, (req, res) => {
   if (room.phase !== 'lobby') return res.status(409).json({ error: 'پشتی دەستپێکرنا دابەشکرنێ، نوو گوهۆڕینا رولان نابیت.' });
   const incoming = Array.isArray(req.body.roles) ? req.body.roles : [];
-  const roles = incoming.map(role => String(role).trim()).filter(role => role.length > 0 && role.length <= 40);
-  room.roles = [...new Set(roles)].slice(0, 60);
+  const roles = [...new Set(incoming.map(role => String(role).trim()).filter(role => role.length > 0 && role.length <= 40))].slice(0, 60);
+  const requestedGroups = req.body.roleGroups && typeof req.body.roleGroups === 'object' ? req.body.roleGroups : {};
+  const roleGroups = {};
+  for (const role of roles) {
+    const group = requestedGroups[role] || (room.roleGroups || {})[role];
+    if (group === 'mafia' || group === 'citizen') roleGroups[role] = group;
+  }
+  room.roles = roles;
+  room.roleGroups = roleGroups;
   persist();
   broadcastState();
   res.json({ ok: true, roles: room.roles });
