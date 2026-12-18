@@ -272,8 +272,8 @@ app.get('/api/qr', onlyManager, async (req, res) => {
     const png = await QRCode.toBuffer(joinUrl, {
       type: 'png',
       errorCorrectionLevel: 'M',
-      margin: 2,
-      width: 320,
+      margin: 4,
+      width: 480,
       color: { dark: '#111318', light: '#ffffff' }
     });
     res.set('Cache-Control', 'no-store');
