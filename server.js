@@ -331,8 +331,8 @@ app.post('/api/player/remove', onlyManager, (req, res) => {
 });
 
 app.post('/api/round/new', onlyManager, (req, res) => {
-  room.players = [];
-  room.roles = [...DEFAULT_ROLES];
+  // Keep the current players and configured role list for the next round.
+  // Clear only the previous assignments so everyone waits for a new role.
   room.assignments = {};
   room.phase = 'lobby';
   room.sharedAt = null;
