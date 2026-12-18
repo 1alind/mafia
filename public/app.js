@@ -83,8 +83,10 @@ function renderManager(data) {
   const mafiaRoles = [];
   const citizenRoles = [];
   allRoles.forEach((role, index) => {
-    (mafiaRoleNames.has(role) || String(role).includes('مافیا') ? mafiaRoles : citizenRoles)
-      .push({ role, index });
+    const group = data.roleGroups && data.roleGroups[role]
+      ? data.roleGroups[role]
+      : (mafiaRoleNames.has(role) || String(role).includes('مافیا') ? 'mafia' : 'citizen');
+    (group === 'mafia' ? mafiaRoles : citizenRoles).push({ role, index });
   });
   const renderRoleGroup = (items, emptyText) => items.length
     ? '<div class="role-list">' + items.map(({ role, index }) =>
@@ -97,7 +99,7 @@ function renderManager(data) {
     controls = '<p class="success">رول هاتن دابەشکرن. نیشاندانا وان بۆ یاریزان پشتی پێنج چرکەیان ژ کرتنا دوگمەیا دابەشکرنێ تەمام بوو.</p>' +
       action('گەڕەکا نوی', 'new-round');
   } else {
-    controls = '<label for="roleInput">زێدەکرنا رولەکی</label><div class="actions"><input id="roleInput" maxlength="40" placeholder="ناڤێ رولێ بنڤیسە"><button data-action="add-role">زێدە بکە</button></div>' +
+    controls = '<label for="roleInput">زێدەکرنا رولەکی</label><div class="actions"><input id="roleInput" maxlength="40" placeholder="ناڤێ رولێ بنڤیسە"><select id="roleGroupInput" aria-label="جۆرێ رولێ"><option value="mafia">مافیا</option><option value="citizen" selected>هاوڵاتیان</option></select><button data-action="add-role">زێدە بکە</button></div>' +
       '<section class="role-group"><h4>رولێن مافیا</h4>' + renderRoleGroup(mafiaRoles, 'هێشتا چ رولێن مافیایێ نینن.') + '</section>' +
       '<section class="role-group"><h4>رولێن هاوڵاتیان</h4>' + renderRoleGroup(citizenRoles, 'هێشتا چ رولێن هاوڵاتیان نینن.') + '</section>' +
       action('دابەشکرنا رولان', 'share') +
@@ -173,12 +175,16 @@ document.addEventListener('click', async event => {
       const input = document.getElementById('roleInput');
       const value = input.value.trim();
       if (!value) throw new Error('پێشتر ناڤێ رولێ بنڤیسە.');
-      await request('/api/roles', { roles: [...state.roles, value] });
+      const roleGroup = document.getElementById('roleGroupInput').value;
+      const roleGroups = { ...(state.roleGroups || {}), [value]: roleGroup };
+      await request('/api/roles', { roles: [...state.roles, value], roleGroups });
     }
     if (name === 'remove-role') {
       const roles = [...state.roles];
-      roles.splice(Number(button.dataset.index), 1);
-      await request('/api/roles', { roles });
+      const removedRole = roles.splice(Number(button.dataset.index), 1)[0];
+      const roleGroups = { ...(state.roleGroups || {}) };
+      delete roleGroups[removedRole];
+      await request('/api/roles', { roles, roleGroups });
     }
     if (name === 'share') await request('/api/share', {});
     if (name === 'remove') await request('/api/player/remove', { id: button.dataset.id });
