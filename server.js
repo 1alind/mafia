@@ -36,6 +36,7 @@ const DEFAULT_ROLES = [
 function emptyRoom() {
   return {
     manager: null,
+    managerExpiresAt: null,
     players: [],
     roles: [...DEFAULT_ROLES],
     assignments: {},
@@ -93,6 +94,21 @@ if (JSON.stringify(room.roles) === JSON.stringify(PREVIOUS_DEFAULT_ROLES)) {
   persist();
 }
 
+// Add expiry timestamps to sessions created by older versions.
+let migratedSessions = false;
+const sessionExpiry = Date.now() + COOKIE_SECONDS * 1000;
+if (room.manager && !room.managerExpiresAt) {
+  room.managerExpiresAt = sessionExpiry;
+  migratedSessions = true;
+}
+for (const player of room.players) {
+  if (!player.expiresAt) {
+    player.expiresAt = sessionExpiry;
+    migratedSessions = true;
+  }
+}
+if (migratedSessions) persist();
+
 // Populate the standard Badini role list in an unused room created by an older version.
 if (Array.isArray(room.roles) && room.roles.length === 0 &&
     room.players.length === 0 && room.phase !== 'shared') {
@@ -104,11 +120,41 @@ function persist() {
   writeRoom.run(JSON.stringify(room));
 }
 
+function cleanupExpiredSessions() {
+  const now = Date.now();
+  const oldPlayerCount = room.players.length;
+  room.players = room.players.filter(player => Number(player.expiresAt || 0) > now);
+
+  let changed = room.players.length !== oldPlayerCount;
+  if (room.manager && Number(room.managerExpiresAt || 0) <= now) {
+    room.manager = null;
+    room.managerExpiresAt = null;
+    changed = true;
+  }
+
+  const activeIds = new Set(room.players.map(player => player.id));
+  for (const id of Object.keys(room.assignments || {})) {
+    if (!activeIds.has(id)) {
+      delete room.assignments[id];
+      changed = true;
+    }
+  }
+
+  if (changed) persist();
+}
+
 function cookies(req) {
   const result = {};
   for (const item of (req.headers.cookie || '').split(';')) {
     const index = item.indexOf('=');
-    if (index > -1) result[item.slice(0, index).trim()] = decodeURIComponent(item.slice(index + 1).trim());
+    if (index > -1) {
+      const key = item.slice(0, index).trim();
+      try {
+        result[key] = decodeURIComponent(item.slice(index + 1).trim());
+      } catch {
+        result[key] = '';
+      }
+    }
   }
   return result;
 }
@@ -135,6 +181,7 @@ function publicRoom(req) {
     phase: room.phase,
     count: room.players.length,
     isManager,
+    canBecomeManager: !room.manager && !me,
     isPlayer: Boolean(me),
     myName: me ? me.name : null,
     myRole: me && roleIsVisible ? (room.assignments[me.id] || null) : null,
@@ -158,6 +205,10 @@ function onlyManager(req, res, next) {
 }
 
 app.disable('x-powered-by');
+app.use((req, res, next) => {
+  cleanupExpiredSessions();
+  next();
+});
 app.use(express.json({ limit: '24kb' }));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
@@ -168,10 +219,10 @@ app.get('/api/state', (req, res) => {
 
 app.post('/api/manager', (req, res) => {
   if (room.manager) return res.status(409).json({ error: 'تم اختيار المنظّم بالفعل.' });
-  if (room.phase !== 'waiting-manager') return res.status(409).json({ error: 'لا يمكن اختيار منظّم الآن.' });
   const token = crypto.randomBytes(32).toString('hex');
   room.manager = token;
-  room.phase = 'lobby';
+  room.managerExpiresAt = Date.now() + COOKIE_SECONDS * 1000;
+  if (room.phase === 'waiting-manager') room.phase = 'lobby';
   persist();
   setIdentity(res, token);
   res.json({ ok: true });
@@ -182,12 +233,17 @@ app.post('/api/join', (req, res) => {
   if (room.phase !== 'lobby') return res.status(409).json({ error: 'التسجيل مغلق لهذه الجولة.' });
   if (currentPlayer(req)) return res.status(409).json({ error: 'هذا المتصفح مسجّل بالفعل.' });
 
-  const name = String(req.body.name || '').trim().replace(/\\s+/g, ' ');
+  const name = String(req.body.name || '').trim().replace(/\s+/g, ' ');
   if (!name || name.length > 32) return res.status(400).json({ error: 'الاسم مطلوب، والحد الأقصى 32 حرفاً.' });
+  const normalizedName = name.toLocaleLowerCase();
+  if (room.players.some(player => player.name.toLocaleLowerCase() === normalizedName)) {
+    return res.status(409).json({ error: 'هذا الاسم مستخدم بالفعل في الغرفة.' });
+  }
   const player = {
     id: crypto.randomUUID(),
     token: crypto.randomBytes(32).toString('hex'),
-    name
+    name,
+    expiresAt: Date.now() + COOKIE_SECONDS * 1000
   };
   room.players.push(player);
   persist();
