@@ -70,9 +70,27 @@ function renderManager(data) {
     '<button class="btn-danger" data-action="remove" data-id="' + safe(player.id) + '">ژێبرن</button></span></div>'
   ).join('') || '<p class="muted">چاڤەڕێیا پەیوەندیکرنا یاریزان.</p>';
 
-  const roles = (data.roles || []).map((role, index) =>
-    '<span class="chip">' + safe(role) + '<button aria-label="ژێبرن الدور" data-action="remove-role" data-index="' + index + '">×</button></span>'
-  ).join('');
+  const mafiaRoleNames = new Set([
+    'سەرۆکێ مافیا',
+    'دکتۆرێ مافیا',
+    'فێڵبازێ مافیا',
+    'بێدەنگکەرێ مافیا',
+    'مافیایێ سادە ١',
+    'مافیایێ سادە ٢',
+    'مافیایێ سادە ٣'
+  ]);
+  const allRoles = data.roles || [];
+  const mafiaRoles = [];
+  const citizenRoles = [];
+  allRoles.forEach((role, index) => {
+    (mafiaRoleNames.has(role) || String(role).includes('مافیا') ? mafiaRoles : citizenRoles)
+      .push({ role, index });
+  });
+  const renderRoleGroup = (items, emptyText) => items.length
+    ? '<div class="role-list">' + items.map(({ role, index }) =>
+        '<span class="chip">' + safe(role) + '<button aria-label="ژێبرن الدور" data-action="remove-role" data-index="' + index + '">×</button></span>'
+      ).join('') + '</div>'
+    : '<p class="muted">' + emptyText + '</p>';
 
   let controls;
   if (data.phase === 'shared') {
@@ -80,7 +98,8 @@ function renderManager(data) {
       action('گەڕەکا نوی', 'new-round');
   } else {
     controls = '<label for="roleInput">زێدەکرنا رولەکی</label><div class="actions"><input id="roleInput" maxlength="40" placeholder="ناڤێ رولێ بنڤیسە"><button data-action="add-role">زێدە بکە</button></div>' +
-      '<div class="role-list">' + roles + '</div>' +
+      '<section class="role-group"><h4>رولێن مافیا</h4>' + renderRoleGroup(mafiaRoles, 'هێشتا چ رولێن مافیایێ نینن.') + '</section>' +
+      '<section class="role-group"><h4>رولێن هاوڵاتیان</h4>' + renderRoleGroup(citizenRoles, 'هێشتا چ رولێن هاوڵاتیان نینن.') + '</section>' +
       action('دابەشکرنا رولان', 'share') +
       '<p class="muted">تو دشێی لیستا رولان بگوهۆڕی بەرێ دابەشکرنێ. رول ب شێوەیەکێ هەڕەمەکی دێ ل سەر یاریزان هێنە دابەشکرن.</p>';
   }
