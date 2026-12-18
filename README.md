@@ -7,7 +7,7 @@
 ```sh
 pkg update
 pkg install nodejs
-node -v  # Node.js 22.5 or newer
+node -v  # Node.js 22.13 or newer
 npm install
 npm start
 ```
@@ -42,4 +42,4 @@ ip route
 
 إذا كانت لديك بيانات قديمة في `data/room.json`، يستوردها التطبيق تلقائياً إلى SQLite عند أول تشغيل، دون حذف ملف JSON القديم. مجلد `data/` مستثنى من Git لأنه يحتوي بيانات الغرفة ورموز الجلسات.
 
-يتطلب التطبيق Node.js 22.5 أو أحدث لاستخدام SQLite المدمجة في Node.js. لا يحتاج إلى حزمة قاعدة بيانات إضافية.
+يتطلب التطبيق Node.js 22.13 أو أحدث لاستخدام SQLite المدمجة في Node.js. لا يحتاج إلى حزمة قاعدة بيانات إضافية.
