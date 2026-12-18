@@ -2,6 +2,8 @@ const screen = document.getElementById('screen');
 const countLabel = document.getElementById('count');
 let state = null;
 let busy = false;
+let socket = null;
+let reconnectDelay = 500;
 
 async function request(path, data) {
   const response = await fetch(path, {
@@ -89,9 +91,33 @@ function renderManager(data) {
     '<div class="divider"></div>' + action('بەردانا ڕێڤەبەری', 'release', 'btn-danger');
 }
 
-async function refresh() {
-  try { render(await request('/api/state')); }
-  catch (error) { showError(error.message); }
+function connectWebSocket() {
+  if (socket) {
+    socket.onclose = null;
+    socket.close();
+  }
+
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  socket = new WebSocket(protocol + '//' + location.host + '/ws');
+
+  socket.addEventListener('open', () => {
+    reconnectDelay = 500;
+  });
+
+  socket.addEventListener('message', event => {
+    try {
+      render(JSON.parse(event.data));
+    } catch (error) {
+      console.error('[ws] Invalid server message:', error);
+    }
+  });
+
+  socket.addEventListener('close', () => {
+    setTimeout(connectWebSocket, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 5000);
+  });
+
+  socket.addEventListener('error', () => socket.close());
 }
 document.addEventListener('click', async event => {
   const button = event.target.closest('button[data-action]');
@@ -100,10 +126,14 @@ document.addEventListener('click', async event => {
   busy = true;
   button.disabled = true;
   try {
-    if (name === 'become-manager') await request('/api/manager', {});
+    if (name === 'become-manager') {
+      await request('/api/manager', {});
+      connectWebSocket();
+    }
     if (name === 'join') {
       const input = document.getElementById('playerName');
       await request('/api/join', { name: input.value });
+      connectWebSocket();
       screen.innerHTML = '<h2>تو هاتی تۆمارکرن</h2><p class="success">ناڤێ تە هاتە پاراستن. دڤێ گەڕێ دا تو نەشێی بگوهۆڕی.</p><p class="muted">دوگمەیا نووکرنا پەڕەیێ بکرتە بۆ چوونا دۆخێ چاڤەڕێکرنێ.</p>' + action('نووکرنا پەڕەیێ', 'reload', 'btn-secondary');
       return;
     }
@@ -123,7 +153,7 @@ document.addEventListener('click', async event => {
     if (name === 'new-round') await request('/api/round/new', {});
     if (name === 'release') await request('/api/manager/release', {});
     if (name === 'reload') { location.reload(); return; }
-    await refresh();
+    // The server pushes the updated state over the WebSocket.
   } catch (error) {
     showError(error.message);
   } finally {
@@ -131,5 +161,4 @@ document.addEventListener('click', async event => {
   }
 });
 
-refresh();
-setInterval(refresh, 450);
+connectWebSocket();
