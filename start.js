@@ -81,7 +81,7 @@ async function checkForUpdates() {
       return;
     }
 
-    const changes = await git(['status', '--porcelain']);
+    const changes = await git(['status', '--porcelain', '--untracked-files=all', '--', '.', ':(exclude)data/**']);
     if (changes) {
       console.log('[updater] Auto-update skipped: local files have changes. Commit or stash them first.');
       return;
