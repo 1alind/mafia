@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const os = require('node:os');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -315,6 +316,25 @@ app.post('/api/manager/release', onlyManager, (req, res) => {
 app.use('/api', (req, res) => res.status(404).json({ error: 'المسار غير موجود.' }));
 
 app.listen(PORT, HOST, () => {
-  console.log('Mafia running on http://' + HOST + ':' + PORT);
-  console.log('Local Wi-Fi server is ready.');
+  console.log('Mafia server is running.');
+  console.log('Local access: http://localhost:' + PORT);
+
+  const interfaces = os.networkInterfaces();
+  const addresses = [];
+  for (const entries of Object.values(interfaces)) {
+    for (const entry of entries || []) {
+      if (entry.family === 'IPv4' && !entry.internal) {
+        addresses.push(entry.address);
+      }
+    }
+  }
+
+  if (addresses.length) {
+    console.log('Open this address on devices connected to the same Wi-Fi:');
+    for (const address of [...new Set(addresses)]) {
+      console.log('  http://' + address + ':' + PORT);
+    }
+  } else {
+    console.log('No local Wi-Fi IPv4 address found. Check that Wi-Fi is connected.');
+  }
 });
