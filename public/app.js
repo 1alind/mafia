@@ -27,7 +27,12 @@ function showError(message) {
   if (old) old.remove();
   screen.insertAdjacentHTML('beforeend', '<p class="error">' + safe(message) + '</p>');
 }
+let lastRenderedState = null;
+
 function render(data) {
+  const snapshot = JSON.stringify(data);
+  if (snapshot === lastRenderedState) return;
+  lastRenderedState = snapshot;
   state = data;
   countLabel.textContent = data.count + ' یاریزان';
   if (data.isManager) return renderManager(data);
