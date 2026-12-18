@@ -85,7 +85,12 @@ function renderManager(data) {
       '<p class="muted">تو دشێی لیستا رولان بگوهۆڕی بەرێ دابەشکرنێ. رول ب شێوەیەکێ هەڕەمەکی دێ ل سەر یاریزان هێنە دابەشکرن.</p>';
   }
 
-  screen.innerHTML = '<h2>پانێلا ڕێڤەبەری</h2><p class="muted">گەڕ ' + data.round + ' · ژمارا یاریزان: ' + data.count + '</p>' +
+  const wifiPanel = '<div class="wifi-panel"><h3>پەیوەندی یاریزانان ب Wi-Fi</h3>' +
+    (data.joinUrl
+      ? '<img class="wifi-qr" src="/api/qr" alt="QR code بۆ پەیوەندی ب ژوورێ" /><p class="wifi-url" dir="ltr">' + safe(data.joinUrl) + '</p><p class="muted">یاریزان دکارن QR کۆدێ بسکەنن یان ئەڤ ناڤونیشانە ل وێبگەڕێ بنڤیسن. پێدڤییە هەمی ئامێر ل هەمان Wi-Fi بن.</p>'
+      : '<p class="muted">ناڤونیشانا Wi-Fi نەهاتییە دیتن. دڵنیابە کو Wi-Fi چالاکە.</p>') +
+    '</div><div class="divider"></div>';
+  screen.innerHTML = '<h2>پانێلا ڕێڤەبەری</h2><p class="muted">گەڕ ' + data.round + ' · ژمارا یاریزان: ' + data.count + '</p>' + wifiPanel +
     '<div class="divider"></div><h3>یاریزان</h3>' + players +
     '<div class="divider"></div><h3>رول</h3>' + controls +
     '<div class="divider"></div>' + action('بەردانا ڕێڤەبەری', 'release', 'btn-danger');
